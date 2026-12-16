@@ -1,4 +1,3 @@
-
 <!doctype html>
 <html lang="en">
 <head>
@@ -38,6 +37,8 @@ nav a{color:#c4c8d1;text-decoration:none;margin-left:22px}
 .hero h1{font-size:clamp(40px,7vw,72px);margin:0 0 16px}
 .hero h1 span{color:#805cff}
 .hero p{color:#aab1bf;font-size:18px;line-height:1.6}
+.stats{color:#8e97a7;font-size:14px;margin-top:10px}
+.stats b{color:#c4b5fd}
 .search{margin:28px auto;max-width:650px;display:flex;padding:6px;background:#151923;border:1px solid #2a3040;border-radius:14px}
 .search input{flex:1;min-width:0;background:none;border:0;outline:0;color:white;padding:13px;font-size:16px}
 .btn{border:0;background:#805cff;color:white;border-radius:10px;padding:12px 18px;font-weight:700;cursor:pointer}
@@ -46,7 +47,9 @@ nav a{color:#c4c8d1;text-decoration:none;margin-left:22px}
 .cats{max-width:1180px;margin:0 auto 30px;padding:0 22px;display:flex;gap:9px;justify-content:center;flex-wrap:wrap}
 .cat{padding:10px 16px;border-radius:99px;border:1px solid #2a3040;background:#121620;color:#c8cdd7;cursor:pointer}
 .cat.active{background:#805cff;border-color:#805cff;color:white}
-.grid{max-width:1180px;margin:auto;padding:0 22px 70px;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:18px}
+.cat .count{opacity:.75;font-size:12px;margin-left:4px}
+.result-info{max-width:1180px;margin:0 auto 14px;padding:0 22px;color:#8e97a7;font-size:14px}
+.grid{max-width:1180px;margin:auto;padding:0 22px 30px;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:18px}
 .card{background:#121620;border:1px solid #252c3a;border-radius:16px;overflow:hidden}
 .card img{width:100%;height:300px;object-fit:cover;display:block}
 .info{padding:13px;display:flex;justify-content:space-between;gap:10px;align-items:center}
@@ -55,6 +58,7 @@ nav a{color:#c4c8d1;text-decoration:none;margin-left:22px}
 .actions{display:flex;flex-direction:column;gap:7px;align-items:stretch}
 .download,.delete{color:white;text-decoration:none;background:#805cff;padding:9px 12px;border:0;border-radius:9px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap}
 .delete{background:#a83242}
+.load-more-wrap{text-align:center;padding:10px 22px 60px}
 .upload{max-width:760px;margin:0 auto 70px;padding:28px 22px}
 .panel{background:#11151e;border:1px solid #292f3d;border-radius:18px;padding:25px}
 .panel h2{margin-top:0}
@@ -63,6 +67,8 @@ nav a{color:#c4c8d1;text-decoration:none;margin-left:22px}
 .fields{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:15px 0}
 .fields input,.fields select{width:100%;padding:12px;background:#171c26;border:1px solid #303747;color:white;border-radius:9px}
 .status{margin-top:12px;color:#aeb5c2;line-height:1.5;overflow-wrap:anywhere}
+.progress{height:8px;background:#1c2230;border-radius:99px;overflow:hidden;margin-top:12px;display:none}
+.progress i{display:block;height:100%;width:0;background:#805cff;transition:width .2s}
 .hidden{display:none!important}
 .admin-label{color:#a78bfa;font-size:13px;margin-bottom:14px}
 footer{text-align:center;color:#727b8b;border-top:1px solid #222836;padding:28px}
@@ -89,6 +95,7 @@ nav a{margin-left:10px;font-size:13px}
 <section class="hero">
 <h1>Beautiful wallpapers.<br><span>Made for your screen.</span></h1>
 <p>Upload, organize and share wallpapers from one online gallery.</p>
+<div class="stats" id="stats">Loading wallpapers…</div>
 <div class="search">
 <input id="search" placeholder="Search wallpapers...">
 <button class="btn" id="searchBtn">Search</button>
@@ -105,7 +112,11 @@ nav a{margin-left:10px;font-size:13px}
 </div>
 
 <main id="wallpapers">
+<div class="result-info" id="resultInfo"></div>
 <div class="grid" id="grid"></div>
+<div class="load-more-wrap">
+<button class="btn secondary hidden" id="loadMoreBtn" type="button">Load more wallpapers</button>
+</div>
 </main>
 
 <section class="upload" id="admin">
@@ -127,14 +138,14 @@ nav a{margin-left:10px;font-size:13px}
 
 <div id="adminPanel" class="hidden">
 <div class="admin-label">✓ ADMIN ACCESS VERIFIED</div>
-<h2>📤 Upload Wallpaper</h2>
-<p style="color:#9ea6b5">JPG, PNG, WEBP and GIF up to 10 MB.</p>
+<h2>📤 Upload Wallpapers (Bulk)</h2>
+<p style="color:#9ea6b5">Select multiple JPG, PNG, WEBP or GIF images (up to 10 MB each) to upload them all at once. Each file becomes its own wallpaper in the chosen category.</p>
 
 <button class="btn secondary" id="logoutBtn" type="button">Logout</button>
 
 <form id="uploadForm">
 <div class="fields">
-<input name="title" placeholder="Wallpaper title">
+<input name="title" placeholder="Title prefix (optional — file names used if empty)">
 <select name="category">
 <option>Cars</option>
 <option>Nature</option>
@@ -145,12 +156,14 @@ nav a{margin-left:10px;font-size:13px}
 </div>
 
 <div class="drop">
-<b>Choose your wallpaper</b><br>
-<input type="file" name="wallpaper"
+<b>Choose your wallpapers</b><br>
+<span style="font-size:13px">You can select many files at once.</span><br>
+<input type="file" name="wallpaper" multiple
 accept="image/jpeg,image/png,image/webp,image/gif" required>
 </div>
 <br>
-<button class="btn" id="uploadBtn" type="submit">Upload Wallpaper</button>
+<button class="btn" id="uploadBtn" type="submit">Upload Wallpapers</button>
+<div class="progress" id="uploadProgress"><i></i></div>
 <div class="status" id="uploadStatus" aria-live="polite"></div>
 </form>
 </div>
@@ -171,23 +184,47 @@ const db = window.supabase.createClient(
   SUPABASE_KEY
 );
 
+const PAGE_SIZE = 24; // wallpapers shown per page — keeps 500+ galleries fast
+
 let category = "All";
 let wallpapers = [];
+let visibleCount = PAGE_SIZE;
 let currentUser = null;
 let isAdmin = false;
+let usingFallback = false; // true when showing bundled wallpapers/manifest.json
 
 const grid = document.getElementById("grid");
 const loginPanel = document.getElementById("loginPanel");
 const adminPanel = document.getElementById("adminPanel");
+const loadMoreBtn = document.getElementById("loadMoreBtn");
+const resultInfo = document.getElementById("resultInfo");
+const statsEl = document.getElementById("stats");
 
 async function getData(){
   const {data,error} = await db
     .from("wallpapers")
     .select("id,title,category,file_url,created_at")
-    .order("created_at",{ascending:false});
+    .order("created_at",{ascending:false})
+    .limit(2000);
 
   if(error) throw error;
   return data || [];
+}
+
+// Fallback: bundled library (wallpapers/manifest.json) so the gallery still
+// works if Supabase is paused/unreachable. Generated by scripts/generate_wallpapers.py.
+async function getFallbackData(){
+  const res = await fetch("wallpapers/manifest.json");
+  if(!res.ok) throw new Error("manifest not found");
+  const manifest = await res.json();
+  return manifest.map((m,i)=>({
+    id: "local-"+i,
+    title: m.title,
+    category: m.category,
+    file_url: m.file,
+    created_at: null,
+    _local: true
+  }));
 }
 
 // DOWNLOAD FUNCTION
@@ -208,11 +245,11 @@ async function downloadWallpaper(item,button){
 
     const objectURL = URL.createObjectURL(blob);
 
-    const pathname = new URL(item.file_url).pathname;
+    const pathname = new URL(item.file_url, location.href).pathname;
     const extension = pathname.split(".").pop().split("?")[0];
 
     const safeTitle = (item.title || "wallpaper")
-      .replace(/[<>:"/\\|?*]/g,"-")
+      .replace(/[<>:\"/\\|?*]/g,"-")
       .trim();
 
     const filename = safeTitle + "." + extension;
@@ -244,32 +281,54 @@ async function downloadWallpaper(item,button){
   }
 }
 
+function filteredList(){
+  const q = document.getElementById("search").value.trim().toLowerCase();
+  return wallpapers.filter(x =>
+    (category === "All" || x.category === category) &&
+    (!q || (x.title || "").toLowerCase().includes(q))
+  );
+}
+
+function updateCounts(){
+  const counts = {All: wallpapers.length};
+  wallpapers.forEach(x => { counts[x.category] = (counts[x.category] || 0) + 1; });
+  document.querySelectorAll(".cat").forEach(btn=>{
+    const cat = btn.dataset.cat;
+    let label = btn.textContent.replace(/\s*\d+\s*$/,"").trim();
+    btn.textContent = label;
+    const span = document.createElement("span");
+    span.className = "count";
+    span.textContent = counts[cat] || 0;
+    btn.appendChild(span);
+  });
+  const perCat = Object.keys(counts).filter(k=>k!=="All")
+    .map(k=>`${k} ${counts[k]}`).join(" · ");
+  statsEl.innerHTML = `<b>${counts.All}</b> wallpapers total` +
+    (perCat ? ` — ${perCat}` : "");
+}
+
 function render(){
 
-  const q = document.getElementById("search").value.toLowerCase();
-
-  const list = wallpapers.filter(x =>
-    (category === "All" || x.category === category) &&
-    (x.title || "").toLowerCase().includes(q)
-  );
+  const list = filteredList();
+  const shown = list.slice(0, visibleCount);
 
   grid.replaceChildren();
 
   if(!list.length){
     const empty = document.createElement("p");
     empty.style.color = "#9098a7";
-    empty.textContent = "No wallpapers yet. Upload the first one!";
+    empty.textContent = "No wallpapers found. Try another search or category.";
     grid.appendChild(empty);
-    return;
   }
 
-  list.forEach(x=>{
+  shown.forEach(x=>{
 
     const card = document.createElement("article");
     card.className = "card";
 
     const img = document.createElement("img");
     img.loading = "lazy";
+    img.decoding = "async";
     img.src = x.file_url;
     img.alt = x.title;
 
@@ -321,6 +380,12 @@ function render(){
     grid.appendChild(card);
 
   });
+
+  resultInfo.textContent = list.length
+    ? `Showing ${shown.length} of ${list.length} wallpapers` +
+      (category !== "All" ? ` in ${category}` : "")
+    : "";
+  loadMoreBtn.classList.toggle("hidden", shown.length >= list.length);
 }
 
 async function loadWallpapers(){
@@ -329,10 +394,22 @@ async function loadWallpapers(){
 
   try{
     wallpapers = await getData();
-    render();
+    usingFallback = false;
+    if(!wallpapers.length) throw new Error("empty");
   }catch(error){
-    grid.textContent = "Could not load wallpapers: " + error.message;
+    console.warn("Supabase unavailable, using bundled library:", error.message);
+    try{
+      wallpapers = await getFallbackData();
+      usingFallback = true;
+    }catch(e){
+      grid.textContent = "Could not load wallpapers: " + error.message;
+      return;
+    }
   }
+
+  visibleCount = PAGE_SIZE;
+  updateCounts();
+  render();
 }
 
 async function checkAdmin(user){
@@ -437,7 +514,7 @@ document.getElementById("logoutBtn").addEventListener("click",async()=>{
   await updateAuth(null);
 });
 
-// UPLOAD
+// UPLOAD (bulk — one file at a time, with progress)
 document.getElementById("uploadForm").addEventListener("submit",async e=>{
 
   e.preventDefault();
@@ -449,81 +526,90 @@ document.getElementById("uploadForm").addEventListener("submit",async e=>{
   }
 
   const form = e.target;
-  const file = form.elements.wallpaper.files[0];
+  const files = [...form.elements.wallpaper.files];
 
   const btn = document.getElementById("uploadBtn");
   const status = document.getElementById("uploadStatus");
+  const progress = document.getElementById("uploadProgress");
+  const bar = progress.querySelector("i");
 
-  if(!file) return;
+  if(!files.length) return;
 
-  if(file.size > 10 * 1024 * 1024){
-    status.textContent = "Image must be under 10 MB.";
-    return;
-  }
-
-  if(!["image/jpeg","image/png","image/webp","image/gif"].includes(file.type)){
-    status.textContent = "Unsupported image format.";
-    return;
-  }
+  const categoryValue = form.elements.category.value;
+  const titlePrefix = form.elements.title.value.trim();
 
   btn.disabled = true;
-  status.textContent = "Uploading image...";
+  progress.style.display = "block";
 
-  const ext = file.name.split(".").pop().toLowerCase();
+  let ok = 0, failed = 0;
+  const errors = [];
 
-  const filePath = Date.now() + "-" +
-    crypto.randomUUID() + "." + ext;
+  for(let i = 0; i < files.length; i++){
+    const file = files[i];
+    status.textContent = `Uploading ${i + 1} of ${files.length}: ${file.name}…`;
+    bar.style.width = Math.round((i / files.length) * 100) + "%";
 
-  try{
-
-    const {error:uploadError} = await db.storage
-      .from("wallpapers")
-      .upload(filePath,file,{
-        contentType:file.type,
-        upsert:false
-      });
-
-    if(uploadError) throw uploadError;
-
-    const {data:publicData} = db.storage
-      .from("wallpapers")
-      .getPublicUrl(filePath);
-
-    const title = form.elements.title.value.trim() ||
-      file.name.replace(/\.[^/.]+$/,"");
-
-    const {error:insertError} = await db
-      .from("wallpapers")
-      .insert({
-        title,
-        category:form.elements.category.value,
-        file_url:publicData.publicUrl
-      });
-
-    if(insertError){
-
-      await db.storage
-        .from("wallpapers")
-        .remove([filePath]);
-
-      throw insertError;
+    if(file.size > 10 * 1024 * 1024){
+      failed++; errors.push(`${file.name}: over 10 MB`); continue;
+    }
+    if(!["image/jpeg","image/png","image/webp","image/gif"].includes(file.type)){
+      failed++; errors.push(`${file.name}: unsupported format`); continue;
     }
 
-    status.textContent = "Uploaded successfully ✓";
+    const ext = file.name.split(".").pop().toLowerCase();
+    const filePath = Date.now() + "-" + i + "-" + crypto.randomUUID() + "." + ext;
 
-    form.reset();
-    await loadWallpapers();
+    try{
+      const {error:uploadError} = await db.storage
+        .from("wallpapers")
+        .upload(filePath,file,{
+          contentType:file.type,
+          upsert:false
+        });
 
-  }catch(error){
+      if(uploadError) throw uploadError;
 
-    console.error(error);
-    status.textContent = "Upload failed: " + error.message;
+      const {data:publicData} = db.storage
+        .from("wallpapers")
+        .getPublicUrl(filePath);
 
-  }finally{
+      const baseName = file.name.replace(/\.[^/.]+$/,"").replace(/[-_]+/g," ").trim();
+      const title = titlePrefix
+        ? (files.length > 1 ? `${titlePrefix} ${i + 1}` : titlePrefix)
+        : (baseName || "Wallpaper");
 
-    btn.disabled = false;
+      const {error:insertError} = await db
+        .from("wallpapers")
+        .insert({
+          title,
+          category:categoryValue,
+          file_url:publicData.publicUrl
+        });
 
+      if(insertError){
+        await db.storage.from("wallpapers").remove([filePath]);
+        throw insertError;
+      }
+
+      ok++;
+    }catch(error){
+      console.error(error);
+      failed++;
+      errors.push(`${file.name}: ${error.message}`);
+    }
   }
+
+  bar.style.width = "100%";
+  status.textContent =
+    `Done — ${ok} uploaded ✓` +
+    (failed ? `, ${failed} failed (${errors.join("; ")})` : "") +
+    (usingFallback ? " Note: gallery is showing the bundled library while Supabase is unavailable." : "");
+
+  form.reset();
+  btn.disabled = false;
+  setTimeout(()=>{ progress.style.display = "none"; bar.style.width = "0"; }, 1500);
+  await loadWallpapers();
+
 });
 
 // DELETE
@@ -534,6 +620,14 @@ async function deleteWallpaper(item){
     return;
   }
 
+  // Bundled-library items have no DB row — just remove from the view.
+  if(item._local){
+    wallpapers = wallpapers.filter(x => x.id !== item.id);
+    updateCounts();
+    render();
+    return;
+  }
+
   if(!confirm("Delete this wallpaper permanently?")) return;
 
   try{
@@ -541,19 +635,17 @@ async function deleteWallpaper(item){
     const marker = "/storage/v1/object/public/wallpapers/";
     const position = item.file_url.indexOf(marker);
 
-    if(position === -1){
-      throw new Error("Could not identify the storage file.");
+    if(position !== -1){
+      const filePath = decodeURIComponent(
+        item.file_url.slice(position + marker.length)
+      );
+
+      const {error:storageError} = await db.storage
+        .from("wallpapers")
+        .remove([filePath]);
+
+      if(storageError) throw storageError;
     }
-
-    const filePath = decodeURIComponent(
-      item.file_url.slice(position + marker.length)
-    );
-
-    const {error:storageError} = await db.storage
-      .from("wallpapers")
-      .remove([filePath]);
-
-    if(storageError) throw storageError;
 
     const {error:dbError} = await db
       .from("wallpapers")
@@ -577,6 +669,7 @@ document.querySelectorAll(".cat").forEach(btn=>{
   btn.addEventListener("click",()=>{
 
     category = btn.dataset.cat;
+    visibleCount = PAGE_SIZE;
 
     document.querySelectorAll(".cat").forEach(b=>{
       b.classList.remove("active");
@@ -589,8 +682,22 @@ document.querySelectorAll(".cat").forEach(btn=>{
 
 });
 
-document.getElementById("searchBtn").addEventListener("click",render);
-document.getElementById("search").addEventListener("input",render);
+loadMoreBtn.addEventListener("click",()=>{
+  visibleCount += PAGE_SIZE;
+  render();
+});
+
+let searchTimer = null;
+document.getElementById("search").addEventListener("input",()=>{
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(()=>{ visibleCount = PAGE_SIZE; render(); }, 300);
+});
+document.getElementById("searchBtn").addEventListener("click",()=>{
+  visibleCount = PAGE_SIZE; render();
+});
+document.getElementById("search").addEventListener("keydown",e=>{
+  if(e.key === "Enter"){ visibleCount = PAGE_SIZE; render(); }
+});
 
 // AUTH LISTENER
 db.auth.onAuthStateChange((_event,session)=>{

@@ -1,0 +1,6 @@
+node_modules/
+uploads/
+wallpapers.json
+.env
+.DS_Store
+__pycache__/

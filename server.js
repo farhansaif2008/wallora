@@ -30,22 +30,52 @@ app.use(express.json());
 app.use(express.static(__dirname));
 app.use("/uploads", express.static(uploadDir));
 
+function readList(){
+  try { return JSON.parse(fs.readFileSync(dataFile,"utf8")); }
+  catch { return []; }
+}
+function writeList(list){
+  fs.writeFileSync(dataFile, JSON.stringify(list,null,2));
+}
+
 app.get("/api/wallpapers", (_,res)=>{
-  res.json(JSON.parse(fs.readFileSync(dataFile,"utf8")));
+  res.json(readList());
 });
+
+app.get("/api/stats", (_,res)=>{
+  const list = readList();
+  const byCategory = {};
+  list.forEach(x => { byCategory[x.category] = (byCategory[x.category]||0)+1; });
+  res.json({total: list.length, byCategory});
+});
+
+function makeItem(file, body, index){
+  const base = path.parse(file.originalname).name;
+  const prefix = body.title?.trim();
+  return {
+    id: Date.now().toString() + "-" + index,
+    title: prefix ? (index > 0 ? `${prefix} ${index+1}` : prefix) : base,
+    category: body.category || "Other",
+    file: "/uploads/"+file.filename
+  };
+}
 
 app.post("/api/upload", upload.single("wallpaper"), (req,res)=>{
   if(!req.file) return res.status(400).json({error:"Please select a JPG, PNG, WEBP or GIF image."});
-  const list = JSON.parse(fs.readFileSync(dataFile,"utf8"));
-  const item = {
-    id: Date.now().toString(),
-    title: req.body.title?.trim() || path.parse(req.file.originalname).name,
-    category: req.body.category || "Other",
-    file: "/uploads/"+req.file.filename
-  };
+  const list = readList();
+  const item = makeItem(req.file, req.body, 0);
   list.unshift(item);
-  fs.writeFileSync(dataFile, JSON.stringify(list,null,2));
+  writeList(list);
   res.json(item);
+});
+
+// Bulk upload: field name "wallpapers", up to 100 files per request.
+app.post("/api/upload-multiple", upload.array("wallpapers", 100), (req,res)=>{
+  if(!req.files?.length) return res.status(400).json({error:"Please select at least one JPG, PNG, WEBP or GIF image."});
+  const list = readList();
+  const items = req.files.map((f,i)=>makeItem(f, req.body, i));
+  writeList([...items.reverse(), ...list]);
+  res.json({uploaded: items.length, items});
 });
 
 app.listen(PORT, "0.0.0.0", ()=>console.log(`Wallora running on port ${PORT}`));
